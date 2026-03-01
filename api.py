@@ -37,10 +37,13 @@ app = FastAPI(
     version="2.0.0",
 )
 
-# Allow the React frontend (Vite dev server) to call this API
+# Allow the React frontend to call this API (local and production)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "https://job-atlas-frontend.vercel.app"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -102,7 +105,7 @@ def _build_role_query(role: str) -> dict[str, Any]:
 @app.get("/", tags=["Health"])
 async def health_check():
     """Simple health check endpoint."""
-    return {"status": "ok", "service": "JobAtlas API", "version": "2.0.0"}
+    return {"status": "ok"}
 
 
 @app.get("/jobs", tags=["Jobs"])

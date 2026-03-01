@@ -36,29 +36,49 @@ export default function Home() {
     setIsLoading(true);
     setError(null);
 
-    try {
-      const data = await fetchJobs({
-        role: filters.role,
-        location: filters.location,
-        company: filters.company,
-        sort: filters.sort,
-        page,
-        limit: JOBS_PER_PAGE,
-      });
-      setJobs(data.jobs || []);
-      setTotal(data.total || 0);
-    } catch (err) {
-      console.error("Failed to fetch jobs:", err);
-      setError(
-        err.response?.data?.detail ||
-        err.message ||
-        "Something went wrong. Please try again."
-      );
+    let attempt = 0;
+    const maxAttempts = 2; // 1 initial request + 1 retry
+    let success = false;
+    let lastErr = null;
+
+    while (attempt < maxAttempts && !success) {
+      try {
+        if (attempt > 0) console.log("Retrying job fetch (attempt " + (attempt + 1) + ")...");
+        const data = await fetchJobs({
+          role: filters.role,
+          location: filters.location,
+          company: filters.company,
+          sort: filters.sort,
+          page,
+          limit: JOBS_PER_PAGE,
+        });
+        setJobs(data.jobs || []);
+        setTotal(data.total || 0);
+        success = true;
+      } catch (err) {
+        lastErr = err;
+        attempt++;
+        const isTimeout = err.code === 'ECONNABORTED' || (err.message && err.message.toLowerCase().includes('timeout'));
+        // Only retry on timeout
+        if (!isTimeout) break;
+      }
+    }
+
+    if (!success) {
+      console.error("Failed to fetch jobs after max attempts:", lastErr);
+      let errorMessage = lastErr?.response?.data?.detail || lastErr?.message || "Something went wrong. Please try again.";
+      const isTimeout = lastErr?.code === 'ECONNABORTED' || (lastErr?.message && lastErr.message.toLowerCase().includes('timeout'));
+      
+      if (isTimeout) {
+        errorMessage = "Server is waking up, please try again in a few seconds";
+      }
+      
+      setError(errorMessage);
       setJobs([]);
       setTotal(0);
-    } finally {
-      setIsLoading(false);
     }
+    
+    setIsLoading(false);
   }, [page, filters]);
 
   useEffect(() => {
@@ -149,9 +169,9 @@ export default function Home() {
 
         {/* Loading state */}
         {isLoading && (
-          <div className="flex flex-col items-center justify-center py-20">
+          <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
             <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-            <p className="text-sm text-text-muted mt-4">Searching jobs…</p>
+            <p className="text-sm text-text-muted mt-4">Loading jobs... (first load may take ~20s)</p>
           </div>
         )}
 
